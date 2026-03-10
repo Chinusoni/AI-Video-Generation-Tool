@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Video Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --ink:      #0d0d0d;
+            --paper:    #f5f0e8;
+            --saffron:  #FF6B00;
+            --deep-red: #C1121F;
+            --gold:     #D4A017;
+            --slate:    #2b2d42;
+            --muted:    #8a8a8a;
+            --card-bg:  #ffffff;
+            --border:   #e0d8cc;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background-color: var(--paper);
+            color: var(--ink);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Grain overlay */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none; z-index: 9999; opacity: 0.5;
+        }
+
+        /* ── Masthead ── */
+        .masthead {
+            border-bottom: 3px double var(--ink);
+            padding: 0 2rem;
+        }
+        .masthead-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1.2rem 0 0.8rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .masthead-date {
+            font-size: 0.72rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .masthead-logo { text-align: center; }
+        .masthead-logo h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 900;
+            line-height: 1;
+            letter-spacing: -0.02em;
+        }
+        .masthead-logo h1 span { color: var(--saffron); }
+        .masthead-logo .tagline {
+            font-size: 0.7rem;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-top: 0.25rem;
+        }
+        .masthead-badge {
+            text-align: right;
+            font-size: 0.7rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        /* ── Ticker ── */
+        .ticker-bar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.5rem 0;
+            overflow: hidden;
+        }
+        .ticker-label {
+            background: var(--deep-red);
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            padding: 0.2rem 0.6rem;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .ticker-text {
+            font-size: 0.78rem;
+            color: var(--ink);
+            white-space: nowrap;
+            animation: ticker 28s linear infinite;
+        }
+        @keyframes ticker {
+            from { transform: translateX(60vw); }
+            to   { transform: translateX(-100%); }
+        }
+
+        /* ── Layout ── */
+        .layout {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 2.5rem 2rem 4rem;
+        }
+
+        /* ── Section heading ── */
+        .section-rule {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .section-rule h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+        .section-rule::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--ink);
+        }
+
+        /* ── Generate panel ── */
+        .generate-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .gen-card {
+            position: relative;
+            border: 1.5px solid var(--ink);
+            padding: 2rem;
+            background: var(--card-bg);
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .gen-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 6px 6px 0 var(--ink);
+        }
+        .gen-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 5px; height: 100%;
+        }
+        .gen-card.english::before { background: var(--slate); }
+        .gen-card.hindi::before   { background: var(--saffron); }
+
+        .gen-card .card-flag {
+            font-size: 2rem;
+            margin-bottom: 0.75rem;
+            display: block;
+        }
+        .gen-card h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+        }
+        .gen-card .hindi-subtitle {
+            font-family: 'Tiro Devanagari Hindi', serif;
+            font-size: 1rem;
+            color: var(--saffron);
+            margin-bottom: 0.5rem;
+        }
+        .gen-card p {
+            font-size: 0.82rem;
+            color: var(--muted);
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+
+        /* ── Buttons ── */
+        .btn-generate {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            border: 2px solid var(--ink);
+            background: var(--ink);
+            color: var(--paper);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 0.65rem 1.4rem;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .btn-generate:hover { background: var(--paper); color: var(--ink); }
+        .btn-generate.saffron {
+            background: var(--saffron);
+            border-color: var(--saffron);
+            color: white;
+        }
+        .btn-generate.saffron:hover {
+            background: var(--paper);
+            color: var(--saffron);
+            border-color: var(--saffron);
+        }
+
+        /* ── Loading overlay ── */
+        .gen-card .loading-overlay {
+            display: none;
+            position: absolute; inset: 0;
+            background: rgba(245,240,232,0.92);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            z-index: 10;
+        }
+        .gen-card.is-loading .loading-overlay { display: flex; }
+        .spinner {
+            width: 36px; height: 36px;
+            border: 3px solid var(--border);
+            border-top-color: var(--saffron);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text {
+            font-size: 0.78rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .loading-note {
+            font-size: 0.68rem;
+            color: var(--muted);
+            opacity: 0.7;
+        }
+
+        /* ── Video grid ── */
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+        .video-card {
+            border: 1.5px solid var(--ink);
+            background: var(--card-bg);
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeUp 0.5s ease forwards;
+        }
+        @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+        .video-card:nth-child(1) { animation-delay: 0.05s; }
+        .video-card:nth-child(2) { animation-delay: 0.15s; }
+        .video-card:nth-child(3) { animation-delay: 0.25s; }
+        .video-card:nth-child(4) { animation-delay: 0.35s; }
+        .video-card:nth-child(5) { animation-delay: 0.45s; }
+        .video-card:nth-child(6) { animation-delay: 0.55s; }
+
+        .video-card video {
+            width: 100%;
+            display: block;
+            max-height: 340px;
+            object-fit: cover;
+            background: #000;
+        }
+        .video-card-body {
+            padding: 1.1rem 1.2rem 1.4rem;
+            border-top: 1px solid var(--border);
+        }
+        .video-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.6rem;
+        }
+        .lang-pill {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 0.15rem 0.5rem;
+            border: 1px solid currentColor;
+        }
+        .lang-pill.en { color: var(--slate); }
+        .lang-pill.hi { color: var(--saffron); }
+
+        .video-card-body h5 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 1.35;
+            margin-bottom: 0.5rem;
+        }
+        .video-card-body p {
+            font-size: 0.78rem;
+            color: var(--muted);
+            line-height: 1.6;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* ── Empty state ── */
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 5rem 2rem;
+            border: 1.5px dashed var(--border);
+            color: var(--muted);
+        }
+        .empty-state .big-icon { font-size: 3rem; margin-bottom: 1rem; }
+        .empty-state h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            color: var(--ink);
+            margin-bottom: 0.5rem;
+        }
+        .empty-state p { font-size: 0.85rem; }
+
+        /* ── Footer ── */
+        footer {
+            border-top: 3px double var(--ink);
+            padding: 1.2rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.7rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 700px) {
+            .generate-panel { grid-template-columns: 1fr; }
+            .masthead-top { flex-direction: column; gap: 0.5rem; text-align: center; }
+            .masthead-badge { text-align: center; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── Masthead ── -->
+<header class="masthead">
+    <div class="masthead-top">
+        <span class="masthead-date" id="live-date"></span>
+        <div class="masthead-logo">
+            <h1>AI<span>News</span>Studio</h1>
+            <p class="tagline">Automated · Multilingual · Instant</p>
+        </div>
+        <div class="masthead-badge">AI-Powered<br>Video Desk</div>
+    </div>
+    <div class="ticker-bar">
+        <span class="ticker-label">Breaking</span>
+        <span class="ticker-text">
+            🇮🇳 Delhi · Latest AI-generated news videos — English &amp; Hindi —
+            दिल्ली की ताज़ा खबरें हिंदी में &nbsp;·&nbsp;
+            Top stories from India &amp; the world &nbsp;·&nbsp;
+            Click Generate to create your next video &nbsp;·&nbsp;
+        </span>
+    </div>
+</header>
+
+<!-- ── Main ── -->
+<main class="layout">
+
+    <!-- Generate panel -->
+    <div class="section-rule"><h2>Generate New Video</h2></div>
+    <div class="generate-panel">
+
+        <!-- English -->
+        <div class="gen-card english" id="card-en">
+            <span class="card-flag">🌐</span>
+            <h3>Global News — English</h3>
+            <p>Fetches today's top US headlines, summarises with Gemini AI, and renders a portrait video with English voiceover.</p>
+            <form method="POST" action="{% url 'create_video' %}" onsubmit="startLoading('card-en', 'Generating video…')">
+                {% csrf_token %}
+                <button type="submit" class="btn-generate">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    Generate English Video
+                </button>
+            </form>
+            <div class="loading-overlay">
+                <div class="spinner"></div>
+                <span class="loading-text">Generating video…</span>
+                <span class="loading-note">This may take 30–60 seconds</span>
+            </div>
+        </div>
+
+        <!-- Hindi -->
+        <div class="gen-card hindi" id="card-hi">
+            <span class="card-flag">🇮🇳</span>
+            <h3>Delhi News — हिंदी</h3>
+            <p class="hindi-subtitle">दिल्ली की ताज़ा खबरें — हिंदी वीडियो</p>
+            <p>Fetches Delhi/India headlines, summarises in Hindi via Gemini, and renders a portrait video with Hindi voiceover.</p>
+            <form method="POST" action="{% url 'create_hindi_video' %}" onsubmit="startLoading('card-hi', 'वीडियो बन रहा है…')">
+                {% csrf_token %}
+                <button type="submit" class="btn-generate saffron">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    दिल्ली वीडियो बनाएं
+                </button>
+            </form>
+            <div class="loading-overlay">
+                <div class="spinner"></div>
+                <span class="loading-text">वीडियो बन रहा है…</span>
+                <span class="loading-note">This may take 30–60 seconds</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Video library -->
+    <div class="section-rule"><h2>Video Library</h2></div>
+    <div class="video-grid">
+        {% for video in videos %}
+        <div class="video-card">
+            <video controls preload="metadata">
+                <source src="{{ video.video_file.url }}" type="video/mp4">
+            </video>
+            <div class="video-card-body">
+                <div class="video-meta">
+                    {% if video.lang == 'hi' %}
+                        <span class="lang-pill hi">🇮🇳 Hindi</span>
+                    {% else %}
+                        <span class="lang-pill en">🌐 English</span>
+                    {% endif %}
+                </div>
+                <h5>{{ video.title }}</h5>
+                <p>{{ video.script }}</p>
+            </div>
+        </div>
+        {% empty %}
+        <div class="empty-state">
+            <div class="big-icon">🎬</div>
+            <h3>No videos yet</h3>
+            <p>Hit a Generate button above to create your first AI news video.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+</main>
+
+<footer>
+    <span>AI News Studio</span>
+    <span>Powered by Gemini · MoviePy · gTTS · Pexels</span>
+    <span>© 2026</span>
+</footer>
+
+<script>
+    // Live date in masthead
+    const d = new Date();
+    document.getElementById('live-date').textContent =
+        d.toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+    // Show loading overlay on form submit
+    function startLoading(cardId, message) {
+        const card = document.getElementById(cardId);
+        card.classList.add('is-loading');
+        card.querySelector('.loading-text').textContent = message;
+    }
+</script>
+
+</body>
+</html>
